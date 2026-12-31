@@ -30,7 +30,7 @@ describe('reading Star System Explorer 4', () => {
     expect(moon.roleHint).toBe('moon');
     expect(moon.orbit!.elements.i_deg).toBeCloseTo(5.145, 3);
     expect(report.counts).toMatchObject({ stars: 1, planets: 1, moons: 1 });
-    expect(report.assumptions.join(' ')).toMatch(/stay in SSE4/);
+    expect(report.skipped.map((x) => x.reason).join(' ')).toMatch(/stay in SSE4/);
   });
 
   it('reads a grown system and says what did not travel', () => {
@@ -42,8 +42,8 @@ describe('reading Star System Explorer 4', () => {
     const ids = new Set(nodes.map((n) => n.id));
     for (const n of nodes) if (n.parentId) expect(ids.has(n.parentId)).toBe(true);
     const left = report.skipped.map((s) => s.name).join(' | ');
-    expect(left).toMatch(/star\.luminosity/);
-    expect(left).toMatch(/star\.phase/);
+    expect(left).toMatch(/Star life stage/);
+    expect((nodes.find((n) => n.roleHint === 'star') as { radiationOutput?: number }).radiationOutput).toBeGreaterThan(0);
     expect(report.assumptions.join(' ')).toMatch(/kind and a number/);
   });
 

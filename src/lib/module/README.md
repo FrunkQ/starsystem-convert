@@ -36,6 +36,10 @@ Errors are `ConvertError` with a `code`: `unknown_format`, `unreadable`, `no_sys
 The `report` says what the conversion did: `counts`, `assumptions` (what the reader had to assume),
 `skipped` (what was left behind, with reasons) and `losses` (what the target format could not hold).
 
+A Star System Explorer 4 campaign can hold several systems, so offer `opened.systems` before `read`. When a
+system has ship models, `write(system, 'sse')` gives `bytes` (a `.sse.zip`) instead of `text`; go by
+whichever is set, and by `file.fileName`.
+
 The pivot `system` is plain JSON in the Star System Explorer 3 save shape. Treat it as opaque and
 hand it back to `write`.
 

@@ -6,7 +6,8 @@
 // extension is still consulted, but only to break a tie the bytes genuinely cannot settle — a `.ubox`
 // and a `.pak` are both zips, and telling them apart needs the member names.
 
-import { looksLikeSse4 } from './sse4';
+import { Gunzip } from 'fflate';
+import { isGzip, looksLikeSse4 } from './sse4';
 
 export type FormatId = 'ubox' | 'spaceengine' | 'sse' | 'sse4';
 
@@ -23,7 +24,7 @@ export const FORMATS: Record<FormatId, FormatInfo> = {
   spaceengine: { label: 'SpaceEngine', extensions: ['.sc', '.pak'], exportable: true },
   sse: { label: 'Star System Explorer', extensions: ['.json', '.sse.zip'], exportable: true },
   // Read only: SSE4 opens the Star System Explorer .json itself, through its own importer.
-  sse4: { label: 'Star System Explorer 4', extensions: ['.sse4.json'], exportable: false }
+  sse4: { label: 'Star System Explorer 4', extensions: ['.json.gz', '.json', '.sse4.json'], exportable: false }
 };
 
 /** PK\x03\x04 — the local file header every zip starts with. */
@@ -38,6 +39,18 @@ const SC_OPENER =
   /^\s*(\/\/|Star|StarBarycenter|Barycenter|Planet|DwarfPlanet|Planemo|Moon|DwarfMoon|Asteroid|Comet|Structure|LogLevel|Remove)/m;
 
 const lower = (s: string) => s.toLowerCase();
+
+/** The first few thousand characters of a gzipped file, without unpacking the rest of it. */
+function headOfGzip(bytes: Uint8Array): string {
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  const g = new Gunzip((chunk) => { parts.push(chunk); got += chunk.length; });
+  try {
+    for (let at = 0; at < bytes.length && got < 4096; at += 1024) g.push(bytes.subarray(at, at + 1024), at + 1024 >= bytes.length);
+  } catch { /* what came out before it broke is still the evidence */ }
+  const d = new TextDecoder('utf-8');
+  return parts.map((p) => d.decode(p, { stream: true })).join('').slice(0, 4096);
+}
 
 /**
  * Identify a dropped file, or null when it is none of ours.
@@ -55,6 +68,9 @@ export function detectFormat(fileName: string, bytes: Uint8Array): FormatId | nu
     if (name.endsWith('.zip')) return 'sse';
     return null;
   }
+
+  // Star System Explorer 4 zips its campaigns with gzip. Nothing else here is ever a gzip.
+  if (isGzip(bytes)) return looksLikeSse4(headOfGzip(bytes)) ? 'sse4' : null;
 
   // Not an archive, so it is text. Decode only the head: a starmap can be tens of megabytes and the
   // answer is always in the first few hundred bytes.

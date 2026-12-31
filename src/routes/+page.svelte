@@ -4,7 +4,7 @@
     open, write, countBodies, formats, checkSse4, ConvertError,
     type Sse4Check, type FormatId, type OpenedFile, type BodyPreview, type SseSystem, type Report
   } from '$lib/module';
-  import { download } from '$lib/convert/output';
+  import { download, hasModels } from '$lib/convert/output';
   import { resolveStar, systemsAround, nameOf, distanceLyOf, type SimbadRow } from '$lib/convert/realsky';
   import { LINKS, HOW_TO } from '$lib/links';
   import PixelText from '$lib/components/PixelText.svelte';
@@ -127,7 +127,7 @@
       adapter = open(f.name, raw);
     } catch (e) {
       problem = e instanceof ConvertError && e.code === 'unknown_format'
-        ? `${f.name} is not a format this tool reads. Drop a .ubox, .sc, .pak, .json, .sse.zip or .sse4.json.`
+        ? `${f.name} is not a format this tool reads. Drop a .ubox, .sc, .pak, .json, .sse.zip or .json.gz.`
         : (e as Error).message;
       phase = 'error';
       return;
@@ -203,6 +203,9 @@
     take(e.dataTransfer?.files?.[0]);
   }
 
+  // Ships with models go to Star System Explorer in its own zip, the models as real files beside the system.
+  const withModels = $derived(!!result && hasModels(result.system as never));
+
   const total = $derived(
     result ? result.counts.stars + result.counts.planets + result.counts.moons + result.counts.rings + result.counts.other : 0
   );
@@ -260,16 +263,17 @@
   >
     <p class="drop-title">Drop a save file here</p>
     <label class="browse">
-      <input type="file" accept=".ubox,.sc,.pak,.json,.zip" onchange={(e) => take(e.currentTarget.files?.[0])} />
+      <input type="file" accept=".ubox,.sc,.pak,.json,.zip,.gz" onchange={(e) => take(e.currentTarget.files?.[0])} />
       <span class="cta">Choose a file</span>
     </label>
-    <p class="hint">.ubox &middot; .sc &middot; .pak &middot; .json &middot; .sse.zip &middot; .sse4.json</p>
+    <p class="hint">.ubox &middot; .sc &middot; .pak &middot; .json &middot; .sse.zip &middot; .json.gz</p>
     <!-- Said where the file goes in, not only inside the folded explanation below: somebody dropping
          a save with a hand-painted planet in it should know before they start that the painting is
          not coming. -->
     <p class="dataonly">
       Converts the system&rsquo;s <strong>data</strong> only &mdash; stars, planets, orbits, masses,
-      composition. Textures, 3D models and render settings stay behind.
+      composition. Textures, 3D models and render settings stay behind, except that ships from
+      Star System Explorer 4 go to Star System Explorer 3 as models.
     </p>
   </section>
 
@@ -399,7 +403,7 @@
     <p class="label">Save it as</p>
     <div class="outputs">
       {#each OUTPUTS as o (o.id)}
-        <button class="cta" onclick={() => save(o.id)} title={o.note}>{o.label} {o.extension}</button>
+        <button class="cta" onclick={() => save(o.id)} title={o.note}>{o.label} {o.id === 'sse' && withModels ? '.sse.zip' : o.extension}</button>
       {/each}
     </div>
 

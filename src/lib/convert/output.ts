@@ -3,10 +3,12 @@
 // Star System Explorer's own `.json` is the simplest, because the pivot IS an SSE system: writing it
 // is stamping it and handing it over. The other two are real exporters, vendored from the engine
 // beside the readers they invert.
+import { strToU8, zipSync } from 'fflate';
 import type { System } from '$lib/vendor/types';
 import { exportSc } from '$lib/vendor/export/spaceengine/write';
 import { exportUbox } from '$lib/vendor/export/ubox/write';
 import type { FormatId } from './formats';
+import { fromBase64 } from './sse4/base64';
 
 /**
  * The container-format stamp the engine puts on every save it writes, and the reason it exists in its
@@ -30,7 +32,7 @@ export interface OutputTarget {
 export const OUTPUTS: OutputTarget[] = [
   {
     id: 'sse', label: 'Star System Explorer', extension: '.json', mime: 'application/json',
-    note: 'Open it from the file menu, or drop it onto the map. The Explorer works out temperatures, climate and classification for itself once it arrives.'
+    note: 'Right-click the star map, choose Add System Here, and pick the file. The Explorer works out temperatures, climate and classification for itself once it arrives.'
   },
   {
     id: 'spaceengine', label: 'SpaceEngine', extension: '.sc', mime: 'text/plain',
@@ -52,14 +54,18 @@ export interface WrittenFile { text?: string; bytes?: Uint8Array; fileName: stri
  */
 export function writeFor(id: FormatId, system: System, opts: { particlesPerRing?: number } = {}): WrittenFile {
   const target = OUTPUTS.find((o) => o.id === id)!;
+  const models = modelsOf(system);
+  if (id === 'sse' && models.length) {
+    return { bytes: toSseZip(system), fileName: fileNameFor(system, BUNDLE_EXT), mime: 'application/zip', notes: [] };
+  }
   const fileName = fileNameFor(system, target.extension);
   if (id === 'sse') return { text: toSseJson(system), fileName, mime: target.mime, notes: [] };
   if (id === 'spaceengine') {
     const out = exportSc(system);
-    return { text: out.text, fileName, mime: target.mime, notes: out.notes };
+    return { text: out.text, fileName, mime: target.mime, notes: [...out.notes, ...leftModels(models.length)] };
   }
   const out = exportUbox(system, { particlesPerRing: opts.particlesPerRing ?? 0 });
-  return { bytes: out.bytes, fileName, mime: target.mime, notes: out.notes };
+  return { bytes: out.bytes, fileName, mime: target.mime, notes: [...out.notes, ...leftModels(models.length)] };
 }
 
 /**
@@ -69,8 +75,30 @@ export function writeFor(id: FormatId, system: System, opts: { particlesPerRing?
  * carry an old claim into a new one.
  */
 export function toSseJson(system: System): string {
-  const { bundleFormat: _inherited, ...rest } = system as unknown as Record<string, unknown>;
+  const { bundleFormat: _inherited, models: _models, ...rest } = system as unknown as Record<string, unknown>;
   return JSON.stringify({ bundleFormat: BUNDLE_FORMAT, ...rest }, null, 2);
+}
+
+// SHIPS WITH MODELS go out as the engine's own `.sse.zip`: the same document, and each model beside it
+// as a real `.glb` named by the SHA-256 of its bytes. On the pivot they ride as `models`, the shape
+// the engine embeds them in, so a system stays one piece of plain JSON between `read` and `write`.
+export const BUNDLE_EXT = '.sse.zip';
+type Models = Record<string, { b64: string; meta?: Record<string, unknown> }>;
+const modelsOf = (system: System) => Object.entries((system as unknown as { models?: Models }).models ?? {});
+const leftModels = (n: number) => (n ? ['Ship models are written only for Star System Explorer.'] : []);
+
+/** True when Star System Explorer output will be a `.sse.zip` rather than a plain `.json`. */
+export const hasModels = (system: System): boolean => modelsOf(system).length > 0;
+
+export function toSseZip(system: System): Uint8Array {
+  const models = modelsOf(system);
+  const doc = { ...(system as unknown as Record<string, unknown>), modelMeta: Object.fromEntries(models.map(([h, m]) => [h, m.meta ?? {}])) };
+  const files: Record<string, Uint8Array> = {
+    'system.json': strToU8(toSseJson(doc as unknown as System)),
+    'README.txt': strToU8('A star system for Star System Explorer. There is no need to unzip this file:\nright-click the star map, choose Add System Here, and pick it.\n\nsystem.json is the system. assets/models holds the ships as .glb files.\n')
+  };
+  for (const [hash, m] of models) files[`assets/models/${hash}.glb`] = fromBase64(m.b64);
+  return zipSync(files, { level: 6 });
 }
 
 /** A filename a person can find again: the system's own name, made safe, never empty. */

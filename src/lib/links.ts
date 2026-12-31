@@ -43,6 +43,18 @@ export interface HowTo {
 
 export const HOW_TO: HowTo[] = [
   {
+    format: 'sse4',
+    title: 'Taking a campaign from Star System Explorer 4 back to 3',
+    steps: [
+      'In Star System Explorer 4, download your campaign. You get one .json.gz file; there is no need to unzip it.',
+      'Drop it on this page. If the campaign has several star systems in it, pick one; do the others the same way.',
+      'Save it as Star System Explorer. In version 3, right-click the star map, choose Add System Here, and pick the file.',
+      'Only systems you have opened or changed are in the file. Open any others in version 4 before you download.',
+      'Stars, worlds, belts, names, notes and ships come across. Weather, terrain, history and flight plans do not, and the page lists what stayed behind.'
+    ],
+    video: null
+  },
+  {
     format: 'ubox',
     title: 'Getting a file out of Universe Sandbox',
     steps: [

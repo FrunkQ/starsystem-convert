@@ -37,12 +37,22 @@ from), so after a conversion the page can say what SSE4 will make of the file: w
 authored, what it works out again and how far apart the answers are, and which fields it keeps but does
 not use yet. It loads only when asked.
 
-The other way, SSE4 hands over one system as its kernel resolved it (`sse.system-export/1`, a
-`.sse4.json`), and this tool reads it like any other format, so an SSE4 system can go to Universe
-Sandbox, SpaceEngine or Star System Explorer 3. That direction is best effort: a V3 system that went
-to SSE4 comes back nearly as it left, because SSE4 kept its V3 fields, but SSE4's history, flows,
-light, weather, surfaces and record have nowhere to go, and every SSE4 value without a V3 field is
-listed as left behind, with the reason.
+The other way, drop the campaign SSE4 downloads (`.json.gz`) and pick a system. `src/lib/convert/sse4/`
+opens the file, lays its events over each other to get each world as it stands at the campaign's date,
+and writes a Star System Explorer 3 system. No kernel is needed: SSE4 writes a kept system down in full.
+
+- **Comes across:** stars and star pairs, planets, moons, belts and rings, with names, masses, sizes,
+  orbits, spin, tilt, air, water, make-up, descriptions, GM notes, pinned figures and what is hidden from
+  players. Ships and stations come as coloured models where they are, in a `.sse.zip`.
+- **Stays behind, and is listed:** systems nobody opened (they exist only as the universe's seed),
+  ageing to a far date, weather, terrain, history, flight plans, engine and fuel figures, ship masses.
+- **Is worked out here:** how much of a world its sea covers (SSE4 keeps only the mass of water), and
+  a shared centre for paired stars, which SSE3 needs and SSE4 does without.
+
+Ships are drawn by SSE4's own builder and base parts, vendored in `src/lib/sse4/ships/` by
+`node scripts/vendor-sse4-ships.mjs <path to star-system-explorer>` and pinned to its commit. Run it
+again when SSE4's parts change. One system as the kernel resolved it (`sse.system-export/1`, a
+`.sse4.json`) is read the same way.
 
 ## As a module, for other sites
 
